@@ -49,11 +49,11 @@ Mobile-first visual scenes with **zero external network dependencies**. Built fo
 | `/snow-globe/` | 3D 水晶球音乐盒 · Winter Snow Globe |
 | `/music-reactor/` | 音画频谱星环 · Audio Shader Lab |
 
-`/christmas/`（圣诞手势粒子）打开时是一棵暖金色的粒子圣诞树，带星、彩灯、装饰球和 MERRY CHRISTMAS。握拳让光点汇回圣诞树，张开手掌让树炸成闪烁光点，OK 手势在光点里弹出橙色相框。三种状态也可以用按钮、触摸或键盘 `1` `2` `3` 切换，不开启摄像头也能看。识别结果会先稳定几帧：握拳和张掌需要更多一致帧，OK 票数更少、也能更快打断，避免捏合被当成张掌。
+`/christmas/`（圣诞手势粒子）打开时是一棵暖金色的粒子圣诞树，枝层、星、彩灯、装饰球和 MERRY CHRISTMAS 叠在深色背景上。握拳让光点沿旋流汇回圣诞树，张开手掌让树散成细碎流光，OK 手势在光点里弹出橙色相框。三种状态也可以用按钮、触摸或键盘 `1` `2` `3` 切换，不开启摄像头也能看。识别结果会先稳定几帧：握拳和张掌需要更多一致帧，OK 票数更少、也能更快打断，避免捏合被当成张掌。
 
 摄像头要点「开启摄像头」才会请求权限，失败时有中文说明。上传的人像或宠物照片只用 `URL.createObjectURL` 留在本地，不上传照片，也不上传摄像头画面。没有上传时显示标了「示例」的插画卡片。页面复用奶蛙同一份本地 MediaPipe wasm 和 `hand_landmarker.task`，不访问外部 CDN。窄屏和 `prefers-reduced-motion` 会降低像素比与粒子数量，减少动态时直接切到目标状态。
 
-The Christmas scene starts as a warm gold particle tree. A fist rebuilds it, an open palm bursts it into sparks, and OK raises orange photo frames. Keys 1–3 and the on-screen buttons do the same without a camera. Uploaded portraits stay in local object URLs. The hand model is the same on-device MediaPipe package used by Milk Frog.
+The Christmas scene starts as a warm gold particle tree, with layered boughs, a star, colored lights, and baubles. A fist gathers the light back into the tree, an open palm bursts it into fine sparks, and OK raises orange photo frames. Keys 1–3 and the on-screen buttons do the same without a camera. Uploaded portraits stay in local object URLs. The hand model is the same on-device MediaPipe package used by Milk Frog.
 
 `/attention/`（注意力实验室）在浏览器里演算缩放点积注意力，不下载模型，也不访问网络。中文按字切开，英文按单词切开，标点单独成 token。四个手写的头分工不同：邻近看位置的正弦余弦，同形看相同的字，标点让内容词看向标点，句首让每个词看向第一个词。打开就能点词、换头、播放，或一步步看 Q、K、V、点积、除以 √d_k、Softmax 和加权混合。投影是教学用的，不是训练出来的；计算公式与 Transformer 的缩放点积注意力相同，输出矩阵 W_O 取单位映射。
 

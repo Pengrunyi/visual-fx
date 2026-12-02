@@ -9,7 +9,6 @@ import {
   CanvasTexture,
   ClampToEdgeWrapping,
   Color,
-  ConeGeometry,
   CylinderGeometry,
   DirectionalLight,
   DoubleSide,
@@ -18,8 +17,9 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
-  PerspectiveCamera,
   Path,
+  PerspectiveCamera,
+  PointLight,
   PlaneGeometry,
   Points,
   Scene,
@@ -40,7 +40,7 @@ import { MILK_FROG_MODEL, MILK_FROG_WASM_DIR } from '../../lib/mediapipePublic';
 import { sceneBySlug } from '../../lib/scenes';
 import { pageUrl } from '../../lib/url';
 import { cameraErrorMessage } from '../milk-frog/gestures';
-import { TREE_HEIGHT, TREE_RADIUS, createCloud, ornamentAnchors, type ParticleSet } from './cloud';
+import { TREE_HEIGHT, createCloud, ornamentAnchors, type ParticleSet } from './cloud';
 import {
   MODE_BY_KEY,
   classifyHandPose,
@@ -64,6 +64,7 @@ import {
   ornamentPresence,
   particleBudget,
   popScale,
+  smoothstep01,
   starPresence,
   stepStage,
   type StageState,
@@ -207,8 +208,8 @@ function makeGroundTexture(): CanvasTexture {
   const ctx = board.getContext('2d');
   if (!ctx) throw new Error('2d');
   const glow = ctx.createRadialGradient(128, 128, 8, 128, 128, 128);
-  glow.addColorStop(0, 'rgba(146, 88, 32, 0.55)');
-  glow.addColorStop(0.5, 'rgba(70, 36, 14, 0.2)');
+  glow.addColorStop(0, 'rgba(180, 120, 48, 0.42)');
+  glow.addColorStop(0.45, 'rgba(70, 36, 14, 0.12)');
   glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, 256, 256);
@@ -228,37 +229,55 @@ const pointVertex = `
   uniform float uTwinkle;
   varying vec3 vColor;
   varying float vSeed;
+  varying float vMorph;
   void main() {
-    vec3 pos = mix(position, aBurst, uMorph);
-    float flow = uTime * (0.55 + aSeed * 0.45);
-    float drift = uTwinkle * (0.012 + uMorph * 0.06);
-    pos.x += sin(flow + position.y * 3.0) * drift;
-    pos.y += cos(flow * 1.25 + aSeed * 8.0) * drift;
-    pos.z += sin(flow * 0.8 + position.x * 2.0) * drift * uMorph;
+    float m = smoothstep(0.0, 1.0, uMorph);
+    vec3 pos = mix(position, aBurst, m);
+    float swirl = sin(m * 3.14159265);
+    float ang = swirl * 0.9;
+    float cs = cos(ang);
+    float sn = sin(ang);
+    vec2 xz = mat2(cs, -sn, sn, cs) * pos.xz;
+    pos.x = xz.x;
+    pos.z = xz.y;
+    pos.y += swirl * 0.06 * sin(aSeed * 6.283);
+    float flow = uTime * (0.45 + aSeed * 0.35);
+    float drift = uTwinkle * (0.008 + m * 0.045);
+    pos.x += sin(flow + position.y * 3.2) * drift;
+    pos.y += cos(flow * 1.2 + aSeed * 8.0) * drift * 0.65;
+    pos.z += sin(flow * 0.8 + position.x * 2.0) * drift * m;
     float len = length(aBurst);
-    if (len > 0.001) pos += (aBurst / len) * sin(uTime * 0.9 + aSeed * 12.0) * 0.12 * uMorph * uTwinkle;
+    if (len > 0.001) pos += (aBurst / len) * sin(uTime * 0.7 + aSeed * 12.0) * 0.07 * m * uTwinkle;
     vec4 mv = modelViewMatrix * vec4(pos, 1.0);
-    gl_PointSize = clamp(aSize * uPixelRatio * (78.0 / max(1.2, -mv.z)), 1.0, 8.0);
+    float depth = 78.0 / max(1.15, -mv.z);
+    gl_PointSize = clamp(aSize * uPixelRatio * depth, 1.0, 6.4);
     gl_Position = projectionMatrix * mv;
     vColor = aColor;
     vSeed = aSeed;
+    vMorph = m;
   }
 `;
 
 const pointFragment = `
   varying vec3 vColor;
   varying float vSeed;
+  varying float vMorph;
   uniform float uTime;
   uniform float uTwinkle;
   uniform float uGain;
   void main() {
-    float d = length(gl_PointCoord - 0.5);
+    vec2 p = gl_PointCoord - 0.5;
+    p.y *= mix(1.0, 0.62, vMorph);
+    float d = length(p);
     if (d > 0.5) discard;
-    float core = smoothstep(0.5, 0.02, d);
-    float hot = smoothstep(0.18, 0.0, d);
-    float tw = uTwinkle > 0.5 ? 0.7 + 0.3 * sin(uTime * (2.0 + vSeed * 5.0) + vSeed * 20.0) : 1.0;
-    vec3 color = vColor * (0.42 + hot) * tw * uGain;
-    gl_FragColor = vec4(color, core);
+    float core = smoothstep(0.5, 0.04, d);
+    float hot = smoothstep(0.14, 0.0, d);
+    float filament = smoothstep(0.07, 0.0, abs(p.x)) * smoothstep(0.48, 0.12, abs(p.y));
+    float tw = uTwinkle > 0.5 ? 0.78 + 0.22 * sin(uTime * (1.6 + vSeed * 4.0) + vSeed * 20.0) : 1.0;
+    vec3 color = vColor * (0.62 + 0.85 * hot) * tw * uGain;
+    color += vec3(1.0, 0.93, 0.72) * filament * 0.28 * vMorph;
+    float alpha = clamp(core * 0.92 + filament * 0.35 * vMorph, 0.0, 1.0);
+    gl_FragColor = vec4(color, alpha);
   }
 `;
 
@@ -295,45 +314,29 @@ const glowTexture = makeGlowTexture();
 const view = new Scene();
 const world = new Group();
 view.add(world);
-view.add(new AmbientLight(0xfff1d2, 0.72));
-const keyLight = new DirectionalLight(0xfff6e4, 1.7);
-keyLight.position.set(2.2, 5.4, 3.4);
+view.add(new AmbientLight(0xfff1d2, 0.42));
+const keyLight = new DirectionalLight(0xfff6e4, 2.1);
+keyLight.position.set(1.6, 5.6, 3.2);
 view.add(keyLight);
-const rimLight = new DirectionalLight(0xff8a3c, 0.55);
-rimLight.position.set(-2.8, 1.6, -1.4);
+const rimLight = new DirectionalLight(0xff8a3c, 0.42);
+rimLight.position.set(-2.8, 1.4, -1.6);
 view.add(rimLight);
+const crownLight = new PointLight(0xffe2ae, 7.5, 9);
+crownLight.position.set(0.2, TREE_HEIGHT + 0.15, 1.1);
+view.add(crownLight);
 
 const count = particleBudget(window.innerWidth, reduced);
 const cloud = createCloud(count, Math.random);
-const needles = makePoints(cloud.needles, 0.62);
-const sparks = makePoints(cloud.sparks, 1.2);
+const needles = makePoints(cloud.needles, 0.5);
+const sparks = makePoints(cloud.sparks, 0.95);
 world.add(needles.points, sparks.points);
 const shaderMaterials = [needles.material, sparks.material];
 
-const coneMaterial = new MeshBasicMaterial({
-  color: 0x6b4718,
-  transparent: true,
-  opacity: 0.4,
-  side: DoubleSide,
-  depthWrite: false,
-});
-const cone = new Mesh(new ConeGeometry(TREE_RADIUS * 0.86, TREE_HEIGHT, 48, 1, true), coneMaterial);
-cone.position.y = TREE_HEIGHT / 2;
-cone.renderOrder = 0;
-const innerMaterial = new MeshBasicMaterial({
-  color: 0x2c1c0e,
-  transparent: true,
-  opacity: 0.34,
-  side: DoubleSide,
-  depthWrite: false,
-});
-const inner = new Mesh(new ConeGeometry(TREE_RADIUS * 0.42, TREE_HEIGHT * 0.92, 32, 1, true), innerMaterial);
-inner.position.y = TREE_HEIGHT * 0.48;
-inner.renderOrder = 0;
 const trunkMaterial = new MeshBasicMaterial({ color: 0x3b2618, transparent: true, opacity: 1 });
-const trunk = new Mesh(new CylinderGeometry(0.08, 0.14, 0.42, 16), trunkMaterial);
-trunk.position.y = -0.16;
-world.add(cone, inner, trunk);
+const trunk = new Mesh(new CylinderGeometry(0.07, 0.12, 0.36, 16), trunkMaterial);
+trunk.position.y = -0.12;
+world.add(trunk);
+world.position.y = 0.28;
 
 const sphere = new SphereGeometry(1, 28, 18);
 const ornaments: { mesh: Mesh; tree: Vector3; burst: Vector3; base: number }[] = [];
@@ -341,9 +344,9 @@ ornamentAnchors(ornamentBudget(window.innerWidth, reduced)).forEach((anchor, ind
   const material = new MeshStandardMaterial({
     color: anchor.color,
     emissive: new Color(anchor.color),
-    emissiveIntensity: 0.28,
-    metalness: 0.58,
-    roughness: 0.24,
+    emissiveIntensity: 0.16,
+    metalness: 0.72,
+    roughness: 0.18,
   });
   const mesh = new Mesh(sphere, material);
   const base = 0.09 + (index % 3) * 0.02;
@@ -435,7 +438,7 @@ const dustMaterial = new ShaderMaterial({
     void main() {
       float d = length(gl_PointCoord - 0.5);
       if (d > 0.5) discard;
-      float a = smoothstep(0.5, 0.0, d) * 0.5;
+      float a = smoothstep(0.5, 0.0, d) * 0.28;
       gl_FragColor = vec4(vec3(1.0, 0.84, 0.5), a);
     }
   `,
@@ -635,7 +638,7 @@ try {
     alpha: false,
     powerPreference: 'high-performance',
   });
-  renderer.setClearColor(0x100804, 1);
+  renderer.setClearColor(0x090604, 1);
   renderer.outputColorSpace = SRGBColorSpace;
 } catch {
   renderer = null;
@@ -855,11 +858,7 @@ function renderScene(dt: number, time: number): void {
   dustMaterial.uniforms.uTime!.value = time;
   dustMaterial.uniforms.uTwinkle!.value = twinkle;
   const body = starPresence(stage.particle);
-  coneMaterial.opacity = 0.42 * body;
-  innerMaterial.opacity = 0.32 * body;
   trunkMaterial.opacity = body;
-  cone.visible = body > 0.04;
-  inner.visible = body > 0.04;
   trunk.visible = body > 0.04;
   groundMaterial.opacity = 0.9 * body;
   const pulse = reduced ? 1 : 1 + Math.sin(time * 2.6) * 0.07;
@@ -868,8 +867,9 @@ function renderScene(dt: number, time: number): void {
   starGlow.visible = body > 0.04;
   starGlow.scale.setScalar(1.75 * Math.max(body, 0.001) * pulse);
   const baubleMix = ornamentPresence(stage.particle);
+  const travel = smoothstep01(stage.particle);
   ornaments.forEach((ornament) => {
-    ornament.mesh.position.lerpVectors(ornament.tree, ornament.burst, stage.particle);
+    ornament.mesh.position.lerpVectors(ornament.tree, ornament.burst, travel);
     ornament.mesh.scale.setScalar(Math.max(ornament.base * baubleMix, 0.0001));
     ornament.mesh.visible = baubleMix > 0.04;
   });
