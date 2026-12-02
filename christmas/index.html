@@ -3,11 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#100804" />
+    <meta name="theme-color" content="#090604" />
     <title>圣诞手势粒子 · Christmas Gestures</title>
-    <meta name="description" content="金色粒子圣诞树随手势变化：握拳聚合成树，张开手掌炸成闪烁光点，OK 手势弹出橙色相框。照片与摄像头只在本地处理。" />
+    <meta name="description" content="金色粒子圣诞树随手势变化：握拳聚合成树，张开手掌炸成闪烁光点，OK 手势弹出橙色相框。照片与摄像头只在本地处理。页内可切换暖金、绯红、松绿和琥珀。" />
     <link rel="icon" href="%BASE_URL%favicon.svg" />
-    <style>html,body{margin:0;background:#100804;height:100%;overflow:hidden}</style>
+    <style>html,body{margin:0;background:#090604;height:100%;overflow:hidden}</style>
   </head>
   <body class="xmas">
     <canvas id="stage"></canvas>
@@ -29,6 +29,12 @@
     </aside>
     <div class="dock">
       <p class="legend">握拳聚成圣诞树 · 张开手掌化为光点 · OK 手势弹出照片</p>
+      <div class="themes" role="group" aria-label="颜色">
+        <button type="button" data-theme="gold" aria-pressed="true"><i></i>暖金</button>
+        <button type="button" data-theme="rose" aria-pressed="false"><i></i>绯红</button>
+        <button type="button" data-theme="pine" aria-pressed="false"><i></i>松绿</button>
+        <button type="button" data-theme="copper" aria-pressed="false"><i></i>琥珀</button>
+      </div>
       <div class="chips" role="group" aria-label="场景切换">
         <button type="button" data-mode="tree" aria-pressed="true">1 握拳 · 圣诞树</button>
         <button type="button" data-mode="burst" aria-pressed="false">2 张掌 · 光点</button>

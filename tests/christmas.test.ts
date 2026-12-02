@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  baseFlare,
   burstPoint,
   createCloud,
   horizontalRadius,
@@ -8,6 +9,7 @@ import {
   TREE_HEIGHT,
   treePoint,
 } from '../src/scenes/christmas/cloud';
+import { themeById, TREE_THEMES } from '../src/scenes/christmas/themes';
 import {
   classifyHandPose,
   createDebounce,
@@ -28,6 +30,7 @@ import {
   ornamentPresence,
   particleBudget,
   popScale,
+  staggeredMorph,
   starPresence,
   stepStage,
 } from '../src/scenes/christmas/stage';
@@ -167,6 +170,9 @@ describe('christmas stage', () => {
     expect(framePresence(0.15, 0, 4)).toBeGreaterThan(0);
     expect(framePresence(0.15, 3, 4)).toBe(0);
     expect(framePresence(1, 3, 4)).toBe(1);
+    expect(staggeredMorph(0, 0.4)).toBe(0);
+    expect(staggeredMorph(1, 0.4)).toBe(1);
+    expect(staggeredMorph(0.15, 0)).toBeGreaterThan(staggeredMorph(0.15, 0.9));
     expect(popScale(0)).toBe(0);
     expect(popScale(1)).toBeCloseTo(0.92, 5);
     expect(starPresence(0)).toBe(1);
@@ -199,6 +205,9 @@ describe('christmas cloud and local photos', () => {
     expect(top.length).toBeGreaterThan(20);
     expect(bottom.length).toBeGreaterThan(20);
     expect(average(top)).toBeLessThan(average(bottom) * 0.45);
+    expect(baseFlare(0)).toBeGreaterThan(baseFlare(0.55));
+    expect(baseFlare(0)).toBeGreaterThan(1.15);
+    expect(baseFlare(1)).toBeCloseTo(1, 5);
     expect(Math.max(...samples.map((point) => point.y))).toBeLessThanOrEqual(TREE_HEIGHT);
     expect(Math.min(...samples.map((point) => point.y))).toBeGreaterThanOrEqual(0);
 
@@ -252,6 +261,13 @@ describe('christmas cloud and local photos', () => {
     expect(html).toContain('data-mode="tree"');
     expect(html).toContain('data-mode="burst"');
     expect(html).toContain('data-mode="photos"');
+    expect(html).toContain('data-theme="gold"');
+    expect(html).toContain('data-theme="pine"');
+    expect(TREE_THEMES.map((theme) => theme.id)).toEqual(['gold', 'rose', 'pine', 'copper']);
+    expect(new Set(TREE_THEMES.map((theme) => theme.label)).size).toBe(TREE_THEMES.length);
+    expect(themeById('gold').needleMix).toBe(0);
+    expect(themeById('pine').needleMix).toBeGreaterThan(0.5);
+    expect(themeById('missing').id).toBe('gold');
     expect(html).toContain('type="file"');
     expect(html).toContain('accept="image/*"');
     expect(html).toContain('multiple');

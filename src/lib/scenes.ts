@@ -24,7 +24,7 @@ export const scenes: readonly SceneInfo[] = [
     blurbZh: '握拳成树，张掌化光，OK 弹出橙色相框。',
     blurbEn: 'A fist builds the tree, an open palm bursts it, OK reveals photos.',
     description:
-      '金色粒子圣诞树随手势变化：握拳聚合成树，张开手掌炸成闪烁光点，OK 手势弹出橙色相框。照片与摄像头只在本地处理。',
+      '金色粒子圣诞树随手势变化：握拳聚合成树，张开手掌炸成闪烁光点，OK 手势弹出橙色相框。照片与摄像头只在本地处理。页内可切换暖金、绯红、松绿和琥珀。',
     accent: '#f0c36a',
     accent2: '#ff7a18',
   },

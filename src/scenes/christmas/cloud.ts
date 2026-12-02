@@ -31,10 +31,10 @@ export function mulberry32(seed: number): () => number {
 }
 
 const GOLD: [number, number, number][] = [
-  [1, 0.86, 0.48],
-  [0.98, 0.72, 0.3],
-  [1, 0.94, 0.76],
-  [0.9, 0.62, 0.24],
+  [1, 0.8, 0.36],
+  [0.98, 0.66, 0.22],
+  [1, 0.9, 0.58],
+  [0.9, 0.56, 0.2],
 ];
 
 const LIGHTS: [number, number, number][] = [
@@ -45,28 +45,38 @@ const LIGHTS: [number, number, number][] = [
   [1, 0.45, 0.74],
 ];
 
-/** Layered cone: each tier is wide at its base and pinches toward the next. */
+/** Lower boughs spread a little wider than the crown. The top stays put. */
+export function baseFlare(y01: number): number {
+  const t = Math.max(0, Math.min(1, 1 - y01));
+  return 1 + 0.24 * t * t;
+}
+
+/**
+ * Layered boughs. Most light sits on the outer shelf of each tier, so the
+ * silhouette reads as branches rather than a filled cone.
+ */
 export function treePoint(random: () => number): Vec3 {
-  const y01 = random();
+  const y01 = random() ** 0.92;
   const y = y01 * TREE_HEIGHT;
-  const layers = 7;
+  const layers = 6;
   const along = y01 * layers;
   const layerT = along - Math.floor(along);
-  const segment = 1 - layerT;
-  const envelope = (1 - y01) * TREE_RADIUS;
-  const radius = envelope * (0.16 + 0.84 * Math.sqrt(random()) * (0.32 + 0.68 * segment));
-  const angle = random() * Math.PI * 2 + y01 * 9.2;
+  const segment = (1 - layerT) ** 0.72;
+  const envelope = (1 - y01) * TREE_RADIUS * baseFlare(y01);
+  const shell = 0.58 + 0.42 * random();
+  const radius = envelope * shell * (0.28 + 0.72 * segment);
+  const angle = random() * Math.PI * 2 + y01 * 11;
   return {
     x: Math.cos(angle) * radius,
     y,
-    z: Math.sin(angle) * radius * 0.92,
+    z: Math.sin(angle) * radius,
   };
 }
 
 /** A warm cloud centered on the tree, with a brighter outer shell. */
 export function burstPoint(random: () => number): Vec3 {
-  const shell = random() > 0.62;
-  const radius = shell ? 1.35 + random() * 1.55 : random() ** 0.55 * 1.75;
+  const shell = random() > 0.48;
+  const radius = shell ? 1.45 + random() * 1.35 : random() ** 0.72 * 1.15;
   const theta = random() * Math.PI * 2;
   const phi = Math.acos(2 * random() - 1);
   const sinPhi = Math.sin(phi);
@@ -115,7 +125,7 @@ function writeParticle(
 
 export function createCloud(count: number, random: () => number = Math.random): Cloud {
   const safe = Math.max(2, Math.floor(count));
-  const sparkCount = Math.max(1, Math.min(safe - 1, Math.round(safe * 0.08)));
+  const sparkCount = Math.max(1, Math.min(safe - 1, Math.round(safe * 0.11)));
   const needleCount = safe - sparkCount;
   const needles = emptySet(needleCount);
   const sparks = emptySet(sparkCount);
@@ -126,7 +136,7 @@ export function createCloud(count: number, random: () => number = Math.random): 
   for (let i = 0; i < sparkCount; i += 1) {
     const y01 = (i + random() * 0.35) / sparkCount;
     const y = Math.min(TREE_HEIGHT, y01 * TREE_HEIGHT);
-    const envelope = (1 - y / TREE_HEIGHT) * TREE_RADIUS * 0.98;
+    const envelope = (1 - y / TREE_HEIGHT) * TREE_RADIUS * 0.98 * baseFlare(y01);
     const angle = y01 * Math.PI * 2 * 5.5 + random() * 0.2;
     const tree = { x: Math.cos(angle) * envelope, y, z: Math.sin(angle) * envelope * 0.92 };
     const color = LIGHTS[i % LIGHTS.length] ?? LIGHTS[0];
@@ -149,7 +159,7 @@ export function ornamentAnchors(count: number, random: () => number = Math.rando
   for (let i = 0; i < safe; i += 1) {
     const y01 = 0.14 + (i / safe) * 0.7;
     const y = y01 * TREE_HEIGHT;
-    const envelope = (1 - y01) * TREE_RADIUS * 0.9;
+    const envelope = (1 - y01) * TREE_RADIUS * 0.9 * baseFlare(y01);
     const angle = i * 2.399 + 0.35;
     anchors.push({
       tree: { x: Math.cos(angle) * envelope, y, z: Math.sin(angle) * envelope * 0.92 },
