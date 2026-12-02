@@ -65,7 +65,7 @@ import {
   ornamentPresence,
   particleBudget,
   popScale,
-  smoothstep01,
+  staggeredMorph,
   starPresence,
   stepStage,
   type StageState,
@@ -232,31 +232,54 @@ const pointVertex = `
   varying vec3 vColor;
   varying float vSeed;
   varying float vMorph;
+  varying float vTravel;
+  varying vec2 vAxis;
+  varying float vHeight;
+  vec3 bezier(vec3 a, vec3 b, vec3 c, float t) {
+    return mix(mix(a, b, t), mix(b, c, t), t);
+  }
+  vec3 bezierVel(vec3 a, vec3 b, vec3 c, float t) {
+    return 2.0 * (1.0 - t) * (b - a) + 2.0 * t * (c - b);
+  }
   void main() {
-    float m = smoothstep(0.0, 1.0, uMorph);
-    vec3 pos = mix(position, aBurst, m);
-    float swirl = sin(m * 3.14159265);
-    float ang = swirl * 0.9;
+    float delay = aSeed * 0.28;
+    float local = clamp((uMorph - delay) / max(0.001, 1.0 - delay), 0.0, 1.0);
+    float m = local * local * local * (local * (local * 6.0 - 15.0) + 10.0);
+    vec3 radial = aBurst;
+    float reach = length(radial);
+    radial = reach > 0.001 ? radial / reach : vec3(0.0, 1.0, 0.0);
+    vec3 ctrl = mix(position, aBurst, 0.5) + radial * 0.62 + vec3(0.0, 0.4, 0.0);
+    vec3 pos = bezier(position, ctrl, aBurst, m);
+    float travel = sin(m * 3.14159265);
+    float ang = travel * 0.72 * uTwinkle;
     float cs = cos(ang);
     float sn = sin(ang);
     vec2 xz = mat2(cs, -sn, sn, cs) * pos.xz;
     pos.x = xz.x;
     pos.z = xz.y;
-    pos.y += swirl * 0.06 * sin(aSeed * 6.283);
-    float flow = uTime * (0.45 + aSeed * 0.35);
-    float drift = uTwinkle * (0.008 + m * 0.045);
-    pos.x += sin(flow + position.y * 3.2) * drift;
-    pos.y += cos(flow * 1.2 + aSeed * 8.0) * drift * 0.65;
-    pos.z += sin(flow * 0.8 + position.x * 2.0) * drift * m;
-    float len = length(aBurst);
-    if (len > 0.001) pos += (aBurst / len) * sin(uTime * 0.7 + aSeed * 12.0) * 0.07 * m * uTwinkle;
+    vec3 flow = uTime * vec3(0.35, 0.22, 0.28) * uTwinkle;
+    float idle = (1.0 - smoothstep(0.2, 0.85, m)) * uTwinkle;
+    float breath = sin(uTime * 0.55 + position.y * 1.5 + aSeed * 6.0) * 0.012 * idle;
+    vec3 outward = vec3(position.x, 0.0, position.z);
+    float outLen = length(outward);
+    if (outLen > 0.001) pos += outward / outLen * breath;
+    pos.x += sin(flow.x + position.y * 2.4 + aSeed * 8.0) * (0.006 + m * 0.03) * uTwinkle;
+    pos.y += cos(flow.y + aSeed * 5.0) * (0.004 + m * 0.02) * uTwinkle;
+    pos.z += sin(flow.z + position.x) * m * 0.02 * uTwinkle;
+    vec3 ahead = pos + normalize(bezierVel(position, ctrl, aBurst, m) + vec3(0.0001)) * 0.22;
+    vec4 clip = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+    vec4 clipAhead = projectionMatrix * modelViewMatrix * vec4(ahead, 1.0);
+    vec2 dir = clipAhead.xy / max(0.0001, clipAhead.w) - clip.xy / max(0.0001, clip.w);
     vec4 mv = modelViewMatrix * vec4(pos, 1.0);
     float depth = 78.0 / max(1.15, -mv.z);
-    gl_PointSize = clamp(aSize * uPixelRatio * depth, 1.0, 6.4);
-    gl_Position = projectionMatrix * mv;
+    gl_PointSize = clamp(aSize * (1.0 + travel * 0.18) * uPixelRatio * depth, 1.0, 7.0);
+    gl_Position = clip;
     vColor = aColor;
     vSeed = aSeed;
     vMorph = m;
+    vTravel = travel;
+    vAxis = dir;
+    vHeight = position.y;
   }
 `;
 
@@ -264,6 +287,9 @@ const pointFragment = `
   varying vec3 vColor;
   varying float vSeed;
   varying float vMorph;
+  varying float vTravel;
+  varying vec2 vAxis;
+  varying float vHeight;
   uniform float uTime;
   uniform float uTwinkle;
   uniform float uGain;
@@ -271,17 +297,22 @@ const pointFragment = `
   uniform float uMix;
   void main() {
     vec2 p = gl_PointCoord - 0.5;
-    p.y *= mix(1.0, 0.62, vMorph);
-    float d = length(p);
+    float streak = max(vTravel, smoothstep(0.62, 1.0, vMorph) * 0.34);
+    vec2 axis = length(vAxis) > 0.00001 ? normalize(vAxis) : vec2(0.0, 1.0);
+    vec2 side = vec2(-axis.y, axis.x);
+    vec2 q = vec2(dot(p, side), dot(p, axis));
+    q.y /= mix(1.0, 0.4, streak);
+    float d = length(q);
     if (d > 0.5) discard;
-    float core = smoothstep(0.5, 0.04, d);
-    float hot = smoothstep(0.14, 0.0, d);
-    float filament = smoothstep(0.07, 0.0, abs(p.x)) * smoothstep(0.48, 0.12, abs(p.y));
-    float tw = uTwinkle > 0.5 ? 0.78 + 0.22 * sin(uTime * (1.6 + vSeed * 4.0) + vSeed * 20.0) : 1.0;
+    float core = smoothstep(0.5, 0.05, d);
+    float hot = smoothstep(0.13, 0.0, d);
+    float filament = smoothstep(0.08, 0.0, abs(q.x)) * smoothstep(0.5, 0.08, abs(q.y));
+    float ribbon = 0.84 + 0.16 * sin(uTime * 1.05 - vHeight * 1.7 + vSeed * 5.0);
+    float tw = uTwinkle > 0.5 ? ribbon : 1.0;
     vec3 tinted = mix(vColor, uTint, uMix);
-    vec3 color = tinted * (0.62 + 0.85 * hot) * tw * uGain;
-    color += vec3(1.0, 0.93, 0.72) * filament * 0.28 * vMorph;
-    float alpha = clamp(core * 0.92 + filament * 0.35 * vMorph, 0.0, 1.0);
+    vec3 color = tinted * (0.58 + 0.95 * hot) * tw * uGain;
+    color += vec3(1.0, 0.94, 0.78) * filament * 0.34 * streak;
+    float alpha = clamp(core * 0.9 + filament * 0.42 * streak, 0.0, 1.0);
     gl_FragColor = vec4(color, alpha);
   }
 `;
@@ -407,24 +438,68 @@ ground.position.y = -0.04;
 ground.renderOrder = 0;
 world.add(ground);
 
+let themeGoal = themeById('gold');
+const liveNeedle = new Vector3(1, 0.84, 0.42);
+const liveSpark = new Vector3(1, 0.78, 0.4);
+const goalNeedle = new Vector3();
+const goalSpark = new Vector3();
+let liveNeedleMix = 0;
+let liveSparkMix = 0;
+const liveStar = new Color('#ffd27a');
+const liveGlow = new Color('#ffb15a');
+const liveGround = new Color('#ffffff');
+const liveWord = new Color('#f8e7c0');
+const liveChip = new Color('#f0c36a');
+const liveInk = new Color('#2a1c0c');
+const goalStar = new Color();
+const goalGlow = new Color();
+const goalGround = new Color();
+const goalWord = new Color();
+const goalChip = new Color();
+const goalInk = new Color();
+let spin = 0.38;
+
 function applyTheme(theme: TreeTheme): void {
-  (needles.material.uniforms.uTint!.value as Vector3).set(...theme.needle);
-  needles.material.uniforms.uMix!.value = theme.needleMix;
-  (sparks.material.uniforms.uTint!.value as Vector3).set(...theme.spark);
-  sparks.material.uniforms.uMix!.value = theme.sparkMix;
-  starMaterial.color.set(theme.star);
-  starGlowMaterial.color.set(theme.glow);
-  crownLight.color.set(theme.glow);
-  groundMaterial.color.set(theme.ground);
-  const root = document.documentElement.style;
-  root.setProperty('--xmas-accent', theme.chip);
-  root.setProperty('--xmas-ink', theme.ink);
-  root.setProperty('--xmas-word', theme.word);
+  themeGoal = theme;
   themeButtons.forEach((button) => {
     const on = button.dataset.theme === theme.id;
     button.classList.toggle('active', on);
     button.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
+}
+
+function easeTheme(dt: number): void {
+  const blend = reduced ? 1 : 1 - Math.exp(-Math.max(0, dt) * 2.4);
+  goalNeedle.set(...themeGoal.needle);
+  goalSpark.set(...themeGoal.spark);
+  goalStar.set(themeGoal.star);
+  goalGlow.set(themeGoal.glow);
+  goalGround.set(themeGoal.ground);
+  goalWord.set(themeGoal.word);
+  goalChip.set(themeGoal.chip);
+  goalInk.set(themeGoal.ink);
+  liveNeedle.lerp(goalNeedle, blend);
+  liveSpark.lerp(goalSpark, blend);
+  liveStar.lerp(goalStar, blend);
+  liveGlow.lerp(goalGlow, blend);
+  liveGround.lerp(goalGround, blend);
+  liveWord.lerp(goalWord, blend);
+  liveChip.lerp(goalChip, blend);
+  liveInk.lerp(goalInk, blend);
+  liveNeedleMix += (themeGoal.needleMix - liveNeedleMix) * blend;
+  liveSparkMix += (themeGoal.sparkMix - liveSparkMix) * blend;
+  (needles.material.uniforms.uTint!.value as Vector3).copy(liveNeedle);
+  needles.material.uniforms.uMix!.value = liveNeedleMix;
+  (sparks.material.uniforms.uTint!.value as Vector3).copy(liveSpark);
+  sparks.material.uniforms.uMix!.value = liveSparkMix;
+  starMaterial.color.copy(liveStar);
+  starGlowMaterial.color.copy(liveGlow);
+  crownLight.color.copy(liveGlow);
+  groundMaterial.color.copy(liveGround);
+  const root = document.documentElement.style;
+  root.setProperty('--xmas-accent', liveChip.getStyle());
+  root.setProperty('--xmas-ink', liveInk.getStyle());
+  root.setProperty('--xmas-word', liveWord.getStyle());
 }
 
 themeButtons.forEach((button) => {
@@ -461,7 +536,7 @@ const dustMaterial = new ShaderMaterial({
     uniform float uTwinkle;
     void main() {
       vec3 pos = position;
-      pos.y = mod(position.y + uTime * uTwinkle * (0.08 + aSeed * 0.14), 4.8) - 0.3;
+      pos.y = mod(position.y + uTime * uTwinkle * (0.035 + aSeed * 0.06), 4.8) - 0.3;
       pos.x += sin(uTime * 0.22 * uTwinkle + aSeed * 6.0) * 0.2;
       vec4 mv = modelViewMatrix * vec4(pos, 1.0);
       gl_PointSize = clamp((0.65 + aSeed) * uPixelRatio * (34.0 / max(1.0, -mv.z)), 1.0, 3.4);
@@ -895,16 +970,19 @@ function renderScene(dt: number, time: number): void {
   trunkMaterial.opacity = body;
   trunk.visible = body > 0.04;
   groundMaterial.opacity = 0.9 * body;
-  const pulse = reduced ? 1 : 1 + Math.sin(time * 2.6) * 0.07;
+  const pulse = reduced ? 1 : 1 + Math.sin(time * 0.85) * 0.04;
+  const glowPulse = reduced ? 1 : 1 + Math.sin(time * 0.85 - 0.5) * 0.07;
   star.visible = body > 0.04;
   star.scale.setScalar(0.78 * Math.max(body, 0.001) * pulse);
   starGlow.visible = body > 0.04;
-  starGlow.scale.setScalar(1.75 * Math.max(body, 0.001) * pulse);
+  starGlow.scale.setScalar(1.7 * Math.max(body, 0.001) * glowPulse);
   const baubleMix = ornamentPresence(stage.particle);
-  const travel = smoothstep01(stage.particle);
-  ornaments.forEach((ornament) => {
+  ornaments.forEach((ornament, index) => {
+    const travel = staggeredMorph(stage.particle, (index % 6) / 6);
     ornament.mesh.position.lerpVectors(ornament.tree, ornament.burst, travel);
-    ornament.mesh.scale.setScalar(Math.max(ornament.base * baubleMix, 0.0001));
+    if (!reduced) ornament.mesh.position.y += Math.sin(time * 0.75 + index * 0.7) * 0.028 * (1 - stage.particle);
+    const settle = 1 + (reduced ? 0 : Math.sin(time * 0.65 + index) * 0.03 * (1 - stage.particle));
+    ornament.mesh.scale.setScalar(Math.max(ornament.base * baubleMix * settle, 0.0001));
     ornament.mesh.visible = baubleMix > 0.04;
   });
   frameEntries.forEach((entry, index) => {
@@ -915,7 +993,8 @@ function renderScene(dt: number, time: number): void {
     entry.group.scale.setScalar(Math.max(popScale(presence), 0.0001));
     entry.group.visible = presence > 0.025;
   });
-  world.rotation.y = reduced ? 0.38 : time * 0.11;
+  if (!reduced) spin += dt * (0.04 + stage.particle * 0.05);
+  world.rotation.y = spin;
   bokeh.forEach((sprite, index) => {
     sprite.position.y = 0.8 + (index % 3) * 0.85 + Math.sin(time * 0.35 + index) * (reduced ? 0 : 0.08);
   });
@@ -923,6 +1002,7 @@ function renderScene(dt: number, time: number): void {
 }
 
 startLoop((dt, time) => {
+  easeTheme(dt);
   detect(time * 1000);
   if (renderer) renderScene(dt, time);
 });

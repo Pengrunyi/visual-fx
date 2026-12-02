@@ -30,6 +30,7 @@ import {
   ornamentPresence,
   particleBudget,
   popScale,
+  staggeredMorph,
   starPresence,
   stepStage,
 } from '../src/scenes/christmas/stage';
@@ -169,6 +170,9 @@ describe('christmas stage', () => {
     expect(framePresence(0.15, 0, 4)).toBeGreaterThan(0);
     expect(framePresence(0.15, 3, 4)).toBe(0);
     expect(framePresence(1, 3, 4)).toBe(1);
+    expect(staggeredMorph(0, 0.4)).toBe(0);
+    expect(staggeredMorph(1, 0.4)).toBe(1);
+    expect(staggeredMorph(0.15, 0)).toBeGreaterThan(staggeredMorph(0.15, 0.9));
     expect(popScale(0)).toBe(0);
     expect(popScale(1)).toBeCloseTo(0.92, 5);
     expect(starPresence(0)).toBe(1);

@@ -18,7 +18,7 @@ export interface StageRates {
 }
 
 export const DEFAULT_STAGE_RATES: StageRates = {
-  particle: 1.65,
+  particle: 1.25,
   photos: 2.15,
   photoGate: 0.72,
   treeGate: 0.12,
@@ -55,6 +55,13 @@ export function stepStage(
     particle: clamp(damp(stage.particle, treeBlocked ? stage.particle : particleGoal, rates.particle, dt), 0, 1),
     photos: clamp(damp(stage.photos, photosBlocked ? stage.photos : photoGoal, rates.photos, dt), 0, 1),
   };
+}
+
+/** Later seeds leave the tree after earlier ones, and return with a trailing stream. */
+export function staggeredMorph(progress: number, seed: number, spread = 0.22): number {
+  const delay = Math.max(0, Math.min(1, seed)) * spread;
+  const local = Math.max(0, Math.min(1, (progress - delay) / Math.max(0.001, 1 - delay)));
+  return local * local * local * (local * (local * 6 - 15) + 10);
 }
 
 export function smoothstep01(value: number): number {
