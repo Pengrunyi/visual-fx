@@ -56,6 +56,7 @@ import {
 } from './gestures';
 import { frameCover, MAX_LOCAL_PHOTOS, selectLocalImages } from './photos';
 import { createSampleCards } from './samples';
+import { themeById, type TreeTheme } from './themes';
 import {
   cappedPixelRatio,
   framePose,
@@ -82,6 +83,7 @@ const resetButton = document.querySelector<HTMLButtonElement>('#reset-photos');
 const photoInput = document.querySelector<HTMLInputElement>('#photo-input');
 const fallbackNote = document.querySelector<HTMLElement>('#fallback-note');
 const chipButtons = [...document.querySelectorAll<HTMLButtonElement>('.chips button')];
+const themeButtons = [...document.querySelectorAll<HTMLButtonElement>('.themes button')];
 if (!canvas || !video || !camCanvas || !camButton || !camLabel || !alertEl || !modelStatus || !uploadButton || !resetButton || !photoInput) {
   throw new Error('missing christmas nodes');
 }
@@ -265,6 +267,8 @@ const pointFragment = `
   uniform float uTime;
   uniform float uTwinkle;
   uniform float uGain;
+  uniform vec3 uTint;
+  uniform float uMix;
   void main() {
     vec2 p = gl_PointCoord - 0.5;
     p.y *= mix(1.0, 0.62, vMorph);
@@ -274,7 +278,8 @@ const pointFragment = `
     float hot = smoothstep(0.14, 0.0, d);
     float filament = smoothstep(0.07, 0.0, abs(p.x)) * smoothstep(0.48, 0.12, abs(p.y));
     float tw = uTwinkle > 0.5 ? 0.78 + 0.22 * sin(uTime * (1.6 + vSeed * 4.0) + vSeed * 20.0) : 1.0;
-    vec3 color = vColor * (0.62 + 0.85 * hot) * tw * uGain;
+    vec3 tinted = mix(vColor, uTint, uMix);
+    vec3 color = tinted * (0.62 + 0.85 * hot) * tw * uGain;
     color += vec3(1.0, 0.93, 0.72) * filament * 0.28 * vMorph;
     float alpha = clamp(core * 0.92 + filament * 0.35 * vMorph, 0.0, 1.0);
     gl_FragColor = vec4(color, alpha);
@@ -300,6 +305,8 @@ function makePoints(set: ParticleSet, gain: number): { points: Points; material:
       uPixelRatio: { value: 1 },
       uTwinkle: { value: 1 },
       uGain: { value: gain },
+      uTint: { value: new Vector3(1, 0.84, 0.42) },
+      uMix: { value: 0 },
     },
     vertexShader: pointVertex,
     fragmentShader: pointFragment,
@@ -362,17 +369,18 @@ ornamentAnchors(ornamentBudget(window.innerWidth, reduced)).forEach((anchor, ind
   });
 });
 
-const star = new Sprite(new SpriteMaterial({
+const starMaterial = new SpriteMaterial({
   map: makeStarTexture(),
   transparent: true,
   depthWrite: false,
   blending: AdditiveBlending,
   toneMapped: false,
-}));
+});
+const star = new Sprite(starMaterial);
 star.position.set(0, TREE_HEIGHT + 0.18, 0);
 star.scale.setScalar(0.78);
 star.renderOrder = 5;
-const starGlow = new Sprite(new SpriteMaterial({
+const starGlowMaterial = new SpriteMaterial({
   map: glowTexture,
   color: 0xffd27a,
   transparent: true,
@@ -380,7 +388,8 @@ const starGlow = new Sprite(new SpriteMaterial({
   blending: AdditiveBlending,
   toneMapped: false,
   opacity: 0.7,
-}));
+});
+const starGlow = new Sprite(starGlowMaterial);
 starGlow.position.copy(star.position);
 starGlow.scale.setScalar(1.7);
 starGlow.renderOrder = 5;
@@ -397,6 +406,31 @@ ground.rotation.x = -Math.PI / 2;
 ground.position.y = -0.04;
 ground.renderOrder = 0;
 world.add(ground);
+
+function applyTheme(theme: TreeTheme): void {
+  (needles.material.uniforms.uTint!.value as Vector3).set(...theme.needle);
+  needles.material.uniforms.uMix!.value = theme.needleMix;
+  (sparks.material.uniforms.uTint!.value as Vector3).set(...theme.spark);
+  sparks.material.uniforms.uMix!.value = theme.sparkMix;
+  starMaterial.color.set(theme.star);
+  starGlowMaterial.color.set(theme.glow);
+  crownLight.color.set(theme.glow);
+  groundMaterial.color.set(theme.ground);
+  const root = document.documentElement.style;
+  root.setProperty('--xmas-accent', theme.chip);
+  root.setProperty('--xmas-ink', theme.ink);
+  root.setProperty('--xmas-word', theme.word);
+  themeButtons.forEach((button) => {
+    const on = button.dataset.theme === theme.id;
+    button.classList.toggle('active', on);
+    button.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+themeButtons.forEach((button) => {
+  button.addEventListener('click', () => applyTheme(themeById(button.dataset.theme)));
+});
+applyTheme(themeById('gold'));
 
 const dustCount = reduced ? 140 : 520;
 const dustGeometry = new BufferGeometry();

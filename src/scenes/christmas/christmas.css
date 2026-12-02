@@ -17,7 +17,7 @@ body.xmas {
   z-index: 4;
   left: 0;
   right: 0;
-  bottom: calc(176px + env(safe-area-inset-bottom));
+  bottom: calc(222px + env(safe-area-inset-bottom));
   text-align: center;
   pointer-events: none;
   text-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
@@ -25,7 +25,7 @@ body.xmas {
 
 .merry {
   margin: 0;
-  color: #f8e7c0;
+  color: var(--xmas-word, #f8e7c0);
   font-weight: 500;
   letter-spacing: 0.42em;
   font-size: clamp(13px, 2.8vw, 24px);
@@ -85,9 +85,45 @@ body.xmas {
   backdrop-filter: blur(12px);
 }
 
+.themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+
+.themes button {
+  min-height: 36px;
+  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(18, 10, 6, 0.55);
+  color: #f6e2b0;
+}
+
+.themes button i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+
+.themes button[data-theme="gold"] i { background: #f0c36a; }
+.themes button[data-theme="rose"] i { background: #ff8aa3; }
+.themes button[data-theme="pine"] i { background: #9be07a; }
+.themes button[data-theme="copper"] i { background: #f0a05a; }
+
+.themes button.active {
+  background: var(--xmas-accent, #f0c36a);
+  color: var(--xmas-ink, #2a1c0c);
+  border-color: transparent;
+}
+
 .chips button.active {
-  background: #f0c36a;
-  color: #2a1c0c;
+  background: var(--xmas-accent, #f0c36a);
+  color: var(--xmas-ink, #2a1c0c);
   border-color: transparent;
 }
 
@@ -176,8 +212,8 @@ body.xmas {
 .cam-card button {
   width: calc(100% - 16px);
   margin: 4px 8px 8px;
-  background: #f0c36a;
-  color: #2a1c0c;
+  background: var(--xmas-accent, #f0c36a);
+  color: var(--xmas-ink, #2a1c0c);
   border-color: transparent;
   min-height: 40px;
 }
@@ -218,12 +254,12 @@ body.no-webgl .fallback { display: flex; }
 @media (max-width: 720px) {
   .dock { width: min(680px, calc(100% - 20px)); }
   .merry { letter-spacing: 0.22em; text-indent: 0.22em; }
-  .wordmark { bottom: calc(214px + env(safe-area-inset-bottom)); }
+  .wordmark { bottom: calc(258px + env(safe-area-inset-bottom)); }
 }
 
 @media (max-height: 680px) {
   .legend { font-size: 11px; }
-  .wordmark { bottom: calc(156px + env(safe-area-inset-bottom)); }
+  .wordmark { bottom: calc(200px + env(safe-area-inset-bottom)); }
   .cam-card { width: min(132px, 34vw); }
 }
 

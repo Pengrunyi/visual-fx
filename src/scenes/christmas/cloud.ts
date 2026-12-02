@@ -45,6 +45,12 @@ const LIGHTS: [number, number, number][] = [
   [1, 0.45, 0.74],
 ];
 
+/** Lower boughs spread a little wider than the crown. The top stays put. */
+export function baseFlare(y01: number): number {
+  const t = Math.max(0, Math.min(1, 1 - y01));
+  return 1 + 0.24 * t * t;
+}
+
 /**
  * Layered boughs. Most light sits on the outer shelf of each tier, so the
  * silhouette reads as branches rather than a filled cone.
@@ -56,7 +62,7 @@ export function treePoint(random: () => number): Vec3 {
   const along = y01 * layers;
   const layerT = along - Math.floor(along);
   const segment = (1 - layerT) ** 0.72;
-  const envelope = (1 - y01) * TREE_RADIUS;
+  const envelope = (1 - y01) * TREE_RADIUS * baseFlare(y01);
   const shell = 0.58 + 0.42 * random();
   const radius = envelope * shell * (0.28 + 0.72 * segment);
   const angle = random() * Math.PI * 2 + y01 * 11;
@@ -130,7 +136,7 @@ export function createCloud(count: number, random: () => number = Math.random): 
   for (let i = 0; i < sparkCount; i += 1) {
     const y01 = (i + random() * 0.35) / sparkCount;
     const y = Math.min(TREE_HEIGHT, y01 * TREE_HEIGHT);
-    const envelope = (1 - y / TREE_HEIGHT) * TREE_RADIUS * 0.98;
+    const envelope = (1 - y / TREE_HEIGHT) * TREE_RADIUS * 0.98 * baseFlare(y01);
     const angle = y01 * Math.PI * 2 * 5.5 + random() * 0.2;
     const tree = { x: Math.cos(angle) * envelope, y, z: Math.sin(angle) * envelope * 0.92 };
     const color = LIGHTS[i % LIGHTS.length] ?? LIGHTS[0];
@@ -153,7 +159,7 @@ export function ornamentAnchors(count: number, random: () => number = Math.rando
   for (let i = 0; i < safe; i += 1) {
     const y01 = 0.14 + (i / safe) * 0.7;
     const y = y01 * TREE_HEIGHT;
-    const envelope = (1 - y01) * TREE_RADIUS * 0.9;
+    const envelope = (1 - y01) * TREE_RADIUS * 0.9 * baseFlare(y01);
     const angle = i * 2.399 + 0.35;
     anchors.push({
       tree: { x: Math.cos(angle) * envelope, y, z: Math.sin(angle) * envelope * 0.92 },

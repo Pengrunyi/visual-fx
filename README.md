@@ -49,7 +49,7 @@ Mobile-first visual scenes with **zero external network dependencies**. Built fo
 | `/snow-globe/` | 3D 水晶球音乐盒 · Winter Snow Globe |
 | `/music-reactor/` | 音画频谱星环 · Audio Shader Lab |
 
-`/christmas/`（圣诞手势粒子）打开时是一棵暖金色的粒子圣诞树，枝层、星、彩灯、装饰球和 MERRY CHRISTMAS 叠在深色背景上。握拳让光点沿旋流汇回圣诞树，张开手掌让树散成细碎流光，OK 手势在光点里弹出橙色相框。三种状态也可以用按钮、触摸或键盘 `1` `2` `3` 切换，不开启摄像头也能看。识别结果会先稳定几帧：握拳和张掌需要更多一致帧，OK 票数更少、也能更快打断，避免捏合被当成张掌。
+`/christmas/`（圣诞手势粒子）打开时是一棵暖金色的粒子圣诞树，枝层、星、彩灯、装饰球和 MERRY CHRISTMAS 叠在深色背景上。握拳让光点沿旋流汇回圣诞树，张开手掌让树散成细碎流光，OK 手势在光点里弹出橙色相框。页内可在暖金、绯红、松绿和琥珀之间切换。三种状态也可以用按钮、触摸或键盘 `1` `2` `3` 切换，不开启摄像头也能看。识别结果会先稳定几帧：握拳和张掌需要更多一致帧，OK 票数更少、也能更快打断，避免捏合被当成张掌。
 
 摄像头要点「开启摄像头」才会请求权限，失败时有中文说明。上传的人像或宠物照片只用 `URL.createObjectURL` 留在本地，不上传照片，也不上传摄像头画面。没有上传时显示标了「示例」的插画卡片。页面复用奶蛙同一份本地 MediaPipe wasm 和 `hand_landmarker.task`，不访问外部 CDN。窄屏和 `prefers-reduced-motion` 会降低像素比与粒子数量，减少动态时直接切到目标状态。
 
